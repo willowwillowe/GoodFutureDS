@@ -549,7 +549,7 @@ void FlipScreen()
         SDL_RenderClear(Engine.renderer);
 
         ushort *pixels = NULL;
- if (Engine.gameMode != ENGINE_VIDEOWAIT) {
+        if (Engine.gameMode != ENGINE_VIDEOWAIT) {
             if (!drawStageGFXHQ) {
                 SDL_UpdateTexture(Engine.screenBuffer, NULL, (void *)Engine.frameBuffer, GFX_LINESIZE * sizeof(ushort));
                 if (Engine.window2 && Engine.renderer2) {
@@ -625,7 +625,7 @@ void FlipScreen()
             // reset everything just in case
             SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, SCREEN_YSIZE);
             SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
-            // putting some FLEX TAPE� on that memory leak
+            // putting some FLEX TAPE  on that memory leak
             SDL_DestroyTexture(texTarget);
         }
         else {
@@ -1125,7 +1125,8 @@ void ReleaseRenderDevice()
         SDL_DestroyWindow(Engine.window2);
     SDL_DestroyWindow(Engine.window);
 #endif
-```[cite: 19]
+}
+
 void SetFullScreen(bool fs)
 {
 

@@ -246,4 +246,343 @@ enum RetroEngineCallbacks {
     CALLBACK_EXIT_SELECTED           = 7,
     CALLBACK_BUY_FULL_GAME_SELECTED  = 8,
     CALLBACK_TERMS_SELECTED          = 9,
-    CALLBACK_PRIVACY_SELECTED        = 1
+    CALLBACK_PRIVACY_SELECTED        = 10,
+    CALLBACK_TRIAL_ENDED             = 11,
+    CALLBACK_SETTINGS_SELECTED       = 12,
+    CALLBACK_PAUSE_REQUESTED         = 13,
+    CALLBACK_FULL_VERSION_ONLY       = 14,
+    CALLBACK_STAFF_CREDITS           = 15,
+    CALLBACK_MOREGAMES               = 16,
+    CALLBACK_SHOWREMOVEADS           = 20,
+    CALLBACK_AGEGATE                 = 100,
+
+    // Sonic Origins Notify Callbacks
+    NOTIFY_DEATH_EVENT         = 128,
+    NOTIFY_TOUCH_SIGNPOST      = 129,
+    NOTIFY_HUD_ENABLE          = 130,
+    NOTIFY_ADD_COIN            = 131,
+    NOTIFY_KILL_ENEMY          = 132,
+    NOTIFY_SAVESLOT_SELECT     = 133,
+    NOTIFY_FUTURE_PAST         = 134,
+    NOTIFY_GOTO_FUTURE_PAST    = 135,
+    NOTIFY_BOSS_END            = 136,
+    NOTIFY_SPECIAL_END         = 137,
+    NOTIFY_DEBUGPRINT          = 138,
+    NOTIFY_KILL_BOSS           = 139,
+    NOTIFY_TOUCH_EMERALD       = 140,
+    NOTIFY_STATS_ENEMY         = 141,
+    NOTIFY_STATS_CHARA_ACTION  = 142,
+    NOTIFY_STATS_RING          = 143,
+    NOTIFY_STATS_MOVIE         = 144,
+    NOTIFY_STATS_PARAM_1       = 145,
+    NOTIFY_STATS_PARAM_2       = 146,
+    NOTIFY_CHARACTER_SELECT    = 147,
+    NOTIFY_SPECIAL_RETRY       = 148,
+    NOTIFY_TOUCH_CHECKPOINT    = 149,
+    NOTIFY_ACT_FINISH          = 150,
+    NOTIFY_1P_VS_SELECT        = 151,
+    NOTIFY_CONTROLLER_SUPPORT  = 152,
+    NOTIFY_STAGE_RETRY         = 153,
+    NOTIFY_SOUND_TRACK         = 154,
+    NOTIFY_GOOD_ENDING         = 155,
+    NOTIFY_BACK_TO_MAINMENU    = 156,
+    NOTIFY_LEVEL_SELECT_MENU   = 157,
+    NOTIFY_PLAYER_SET          = 158,
+    NOTIFY_EXTRAS_MODE         = 159,
+    NOTIFY_SPIN_DASH_TYPE      = 160,
+    NOTIFY_TIME_OVER           = 161,
+    NOTIFY_TIMEATTACK_MODE     = 162,
+    NOTIFY_STATS_BREAK_OBJECT  = 163,
+    NOTIFY_STATS_SAVE_FUTURE   = 164,
+    NOTIFY_STATS_CHARA_ACTION2 = 165,
+
+    // Sega Forever stuff
+    // Mod CBs start at about 1000
+    CALLBACK_STARTGAME                        = 101,
+    CALLBACK_NONE_104                         = 104,
+    CALLBACK_SHOWURL                          = 107,
+    CALLBACK_SHOWMENU_2                       = 997,
+    CALLBACK_SHOWHELPCENTER                   = 998,
+    CALLBACK_CHANGEADSTYPE                    = 999,
+    CALLBACK_NONE_1000                        = 1000,
+    CALLBACK_NONE_1001                        = 1001,
+    CALLBACK_NONE_1006                        = 1002,
+    CALLBACK_ONSHOWINTERSTITIAL               = 1003,
+    CALLBACK_ONSHOWBANNER                     = 1004,
+    CALLBACK_ONSHOWBANNER_PAUSESTART          = 1005,
+    CALLBACK_ONHIDEBANNER                     = 1006,
+    CALLBACK_REMOVEADSBUTTON_FADEOUT          = 1007,
+    CALLBACK_REMOVEADSBUTTON_FADEIN           = 1008,
+    CALLBACK_ONSHOWINTERSTITIAL_2             = 1009,
+    CALLBACK_ONSHOWINTERSTITIAL_3             = 1010,
+    CALLBACK_ONSHOWINTERSTITIAL_4             = 1011,
+    CALLBACK_ONVISIBLEGRIDBTN_1               = 1012,
+    CALLBACK_ONVISIBLEGRIDBTN_0               = 1013,
+    CALLBACK_ONSHOWINTERSTITIAL_PAUSEDURATION = 1014,
+    CALLBACK_SHOWCOUNTDOWNMENU                = 1015,
+    CALLBACK_ONVISIBLEMAINMENU_1              = 1016,
+    CALLBACK_ONVISIBLEMAINMENU_0              = 1017,
+    CALLBACK_ONSHOWREWARDADS                  = 1018,
+    CALLBACK_ONSHOWBANNER_2                   = 1019,
+    CALLBACK_ONSHOWINTERSTITIAL_5             = 1020, 
+
+#if RETRO_USE_MOD_LOADER
+    // Mod CBs start at 0x1000
+    CALLBACK_SET1P = 0x1001,
+    CALLBACK_SET2P = 0x1002,
+    CALLBACK_GETWINDOWINFO    = 0x1003,
+    CALLBACK_SETWINDOWCHANGES = 0x1004,
+    CALLBACK_OPENMODMENU      = 0x1005,
+#endif
+};
+
+enum RetroRenderTypes {
+    RENDER_SW = 0,
+    RENDER_HW = 1,
+};
+
+enum RetroBytecodeFormat {
+    BYTECODE_MOBILE = 0,
+    BYTECODE_PC     = 1,
+};
+
+// General Defines - Double-tall framebuffer for GoodFutureDS (320x480)
+#define SCREEN_YSIZE   (480)
+#define SCREEN_CENTERY (SCREEN_YSIZE / 2)
+
+#if RETRO_PLATFORM == RETRO_WIN || RETRO_PLATFORM == RETRO_UWP || RETRO_PLATFORM == RETRO_ANDROID || RETRO_PLATFORM == RETRO_LINUX
+#if RETRO_USING_SDL2
+#include <SDL.h>
+#elif RETRO_USING_SDL1
+#include <SDL.h>
+#endif
+#include <vorbis/vorbisfile.h>
+#include <theora/theora.h>
+#include <theoraplay.h>
+#elif RETRO_PLATFORM == RETRO_OSX
+#include <SDL2/SDL.h>
+#include <Vorbis/vorbisfile.h>
+#include <Theora/theora.h>
+#include "theoraplay.h"
+
+#include "cocoaHelpers.hpp"
+#elif RETRO_PLATFORM == RETRO_iOS
+#include <SDL2/SDL.h>
+#include <vorbis/vorbisfile.h>
+#include <Theora/theora.h>
+#include "theoraplay.h"
+
+#include "cocoaHelpers.hpp"
+#elif RETRO_PLATFORM == RETRO_VITA
+#include <SDL2/SDL.h>
+#include <vorbis/vorbisfile.h>
+#include <theora/theora.h>
+#include <theoraplay.h>
+#endif
+
+#if RETRO_PLATFORM == RETRO_ANDROID
+#include <jni.h>
+#endif
+
+extern bool usingCWD;
+extern bool engineDebugMode;
+extern byte renderType;
+
+// Utils
+#include "Ini.hpp"
+#include "Math.hpp"
+#include "String.hpp"
+#include "Reader.hpp"
+#include "Animation.hpp"
+#include "Audio.hpp"
+#include "Input.hpp"
+#include "Object.hpp"
+#include "Player.hpp"
+#include "Palette.hpp"
+#include "Drawing.hpp"
+#include "Scene3D.hpp"
+#include "Collision.hpp"
+#include "Scene.hpp"
+#include "Script.hpp"
+#include "Sprite.hpp"
+#include "Text.hpp"
+#include "Video.hpp"
+#include "Userdata.hpp"
+#include "Debug.hpp"
+#include "ModAPI.hpp"
+
+class RetroEngine
+{
+public:
+    RetroEngine()
+    {
+        if (RETRO_GAMEPLATFORM == RETRO_STANDARD)
+            gamePlatform = "Standard";
+        else
+            gamePlatform = "Mobile";
+    }
+
+#if !RETRO_USE_ORIGINAL_CODE
+    bool usingDataFile_Config = false;
+    bool usingDataFileStore   = false;
+#endif
+    bool usingDataFile = false;
+    bool usingBytecode = false;
+#if !RETRO_USE_ORIGINAL_CODE
+    bool usingOrigins  = false;
+#endif
+    byte bytecodeMode  = BYTECODE_MOBILE;
+    bool forceFolder   = false;
+
+    char dataFile[0x80];
+
+    bool initialised = false;
+    bool running     = false;
+
+    int gameMode      = ENGINE_MAINGAME;
+    int language      = RETRO_EN;
+    int message       = 0;
+    bool highResMode  = false;
+    bool useFBTexture = false;
+
+    bool trialMode      = false;
+    bool onlineActive   = true;
+#if RETRO_USE_HAPTICS
+    bool hapticsEnabled = true;
+#endif
+
+    int frameSkipSetting = 0;
+    int frameSkipTimer   = 0;
+
+    bool useSteamDir = false;
+
+#if !RETRO_USE_ORIGINAL_CODE
+    // Ported from RSDKv5
+    int startList_Game  = -1;
+    int startStage_Game = -1;
+
+    bool consoleEnabled  = false;
+    bool devMenu         = false;
+    int startList        = -1;
+    int startStage       = -1;
+    int gameSpeed        = 1;
+    int fastForwardSpeed = 8;
+    bool masterPaused    = false;
+    bool frameStep       = false;
+    int dimTimer         = 0;
+    int dimLimit         = 0;
+    float dimPercent     = 1.0;
+    float dimMax         = 1.0;
+
+    char startSceneFolder[0x10];
+    char startSceneID[0x10];
+
+    bool showPaletteOverlay = false;
+    bool useHQModes         = true;
+#endif
+
+    void Init();
+    void Run();
+
+    bool LoadGameConfig(const char *filepath);
+#if RETRO_USE_MOD_LOADER
+    void LoadXMLWindowText();
+    void LoadXMLVariables();
+    void LoadXMLPalettes();
+    void LoadXMLObjects();
+    void LoadXMLSoundFX();
+    void LoadXMLPlayers(TextMenu *menu);
+    void LoadXMLStages(TextMenu *menu, int listNo);
+#endif
+
+    bool hasFocus   = true;
+    byte focusState = 0;
+
+    int callbackMessage = 0;
+    int prevMessage     = 0;
+    int waitValue       = 0;
+    void Callback(int callbackID);
+
+    char gameWindowText[0x40];
+    char gameDescriptionText[0x100];
+#ifdef DECOMP_VERSION
+    const char *gameVersion = DECOMP_VERSION;
+#else
+    const char *gameVersion = "1.3.3";
+#endif
+    const char *gamePlatform;
+
+    const char *gameRenderTypes[2] = { "SW_Rendering", "HW_Rendering" };
+
+    const char *gameRenderType = gameRenderTypes[RENDER_SW];
+
+    // No_Haptics is default for pc but people with controllers exist
+#if RETRO_USE_HAPTICS
+    const char *gameHapticSetting = "Use_Haptics";
+#else
+    const char *gameHapticSetting = "No_Haptics";
+#endif
+
+#if RETRO_USE_MOD_LOADER
+    bool modMenuCalled = false;
+#endif
+
+    int gameTypeID          = 0;
+    const char *releaseType = "Use_Standalone";
+
+    ushort *frameBuffer   = nullptr;
+    ushort *frameBuffer2x = nullptr;
+
+    uint *texBuffer   = nullptr;
+    uint *texBuffer2x = nullptr;
+
+    bool isFullScreen = false;
+
+    bool startFullScreen  = false; // if should start as fullscreen
+    bool borderless       = false;
+    bool vsync            = false;
+    int scalingMode       = 0;
+    int windowScale       = 2;
+    int refreshRate       = 60; // user-picked screen update rate
+    int screenRefreshRate = 60; // hardware screen update rate
+    int targetRefreshRate = 60; // game logic update rate
+
+    uint frameCount      = 0; // frames since scene load
+    int renderFrameIndex = 0;
+    int skipFrameIndex   = 0;
+
+    int windowXSize; // width of window/screen in the previous frame
+    int windowYSize; // height of window/screen in the previous frame
+
+#if RETRO_USING_SDL2
+    SDL_Window *window  = nullptr;
+    SDL_Window *window2 = nullptr; // Secondary display window for GoodFutureDS (RG DS)
+#if !RETRO_USING_OPENGL
+    SDL_Renderer *renderer      = nullptr;
+    SDL_Renderer *renderer2     = nullptr; // Secondary renderer for GoodFutureDS
+    SDL_Texture *screenBuffer   = nullptr;
+    SDL_Texture *screenBuffer2x = nullptr;
+    SDL_Texture *videoBuffer    = nullptr;
+#endif
+
+    SDL_Event sdlEvents;
+
+#if RETRO_USING_OPENGL
+    SDL_GLContext glContext; // OpenGL context
+#endif
+
+#endif
+
+#if RETRO_USING_SDL1
+    SDL_Surface *windowSurface = nullptr;
+
+    SDL_Surface *screenBuffer   = nullptr;
+    SDL_Surface *screenBuffer2x = nullptr;
+    SDL_Surface *videoBuffer    = nullptr;
+
+    SDL_Event sdlEvents;
+#endif
+};
+
+extern RetroEngine Engine;
+#endif // !RETROENGINE_H

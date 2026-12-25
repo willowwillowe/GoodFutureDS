@@ -158,6 +158,27 @@ int InitRenderDevice()
 #if !RETRO_USING_OPENGL
     Engine.renderer = SDL_CreateRenderer(Engine.window, -1, SDL_RENDERER_ACCELERATED);
 #endif
+    #if RETRO_PLATFORM == RETRO_LINUX && !RETRO_USING_OPENGL
+    // Secondary window on Display 1 for BananaOS (RG DS bottom screen)
+    int displayCount = SDL_GetNumVideoDisplays();
+    if (displayCount > 1) {
+        Engine.window2 = SDL_CreateWindow(
+            gameTitle,
+            SDL_WINDOWPOS_CENTERED_DISPLAY(1),
+            SDL_WINDOWPOS_CENTERED_DISPLAY(1),
+            SCREEN_XSIZE * Engine.windowScale,
+            240 * Engine.windowScale,
+            SDL_WINDOW_ALLOW_HIGHDPI | flags
+        );
+        if (Engine.window2) {
+            Engine.renderer2 = SDL_CreateRenderer(Engine.window2, -1, SDL_RENDERER_ACCELERATED);
+            if (Engine.renderer2) {
+                SDL_RenderSetLogicalSize(Engine.renderer2, SCREEN_XSIZE, 240);
+                SDL_SetRenderDrawBlendMode(Engine.renderer2, SDL_BLENDMODE_BLEND);
+            }
+        }
+    }
+#endif
 
     if (!Engine.window) {
         PrintLog("ERROR: failed to create window!");

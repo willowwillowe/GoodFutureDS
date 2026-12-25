@@ -23,9 +23,9 @@ ushort tintLookupTable[0x10000];
 #define maxVal(a, b) (a >= b ? a : b)
 #define minVal(a, b) (a <= b ? a : b)
 
-int SCREEN_XSIZE        = 424;
-int SCREEN_CENTERX      = 424 / 2;
-int SCREEN_XSIZE_CONFIG = 424;
+int SCREEN_XSIZE        = 320;
+int SCREEN_CENTERX      = 320 / 2;
+int SCREEN_XSIZE_CONFIG = 320;
 
 int touchWidth  = SCREEN_XSIZE;
 int touchHeight = SCREEN_YSIZE;
@@ -549,10 +549,27 @@ void FlipScreen()
         SDL_RenderClear(Engine.renderer);
 
         ushort *pixels = NULL;
-        if (Engine.gameMode != ENGINE_VIDEOWAIT) {
+ if (Engine.gameMode != ENGINE_VIDEOWAIT) {
             if (!drawStageGFXHQ) {
                 SDL_UpdateTexture(Engine.screenBuffer, NULL, (void *)Engine.frameBuffer, GFX_LINESIZE * sizeof(ushort));
-                SDL_RenderCopy(Engine.renderer, Engine.screenBuffer, NULL, destScreenPos);
+                if (Engine.window2 && Engine.renderer2) {
+                    SDL_Rect topSrc = { 0, 0, SCREEN_XSIZE, 240 };
+                    SDL_RenderCopy(Engine.renderer, Engine.screenBuffer, &topSrc, destScreenPos);
+
+                    SDL_RenderClear(Engine.renderer2);
+                    SDL_Texture *botTex = SDL_CreateTexture(Engine.renderer2, SDL_PIXELFORMAT_RGB565,
+                                                            SDL_TEXTUREACCESS_STREAMING, SCREEN_XSIZE, 240);
+                    if (botTex) {
+                        void *botPixels = (void *)(Engine.frameBuffer + (240 * GFX_LINESIZE));
+                        SDL_UpdateTexture(botTex, NULL, botPixels, GFX_LINESIZE * sizeof(ushort));
+                        SDL_RenderCopy(Engine.renderer2, botTex, NULL, NULL);
+                        SDL_DestroyTexture(botTex);
+                    }
+                    SDL_RenderPresent(Engine.renderer2);
+                }
+                else {
+                    SDL_RenderCopy(Engine.renderer, Engine.screenBuffer, NULL, destScreenPos);
+                }
             }
             else {
                 int w = 0, h = 0;
@@ -1100,12 +1117,15 @@ void ReleaseRenderDevice()
 
 #if RETRO_USING_SDL2
 #if !RETRO_USING_OPENGL
+    if (Engine.renderer2)
+        SDL_DestroyRenderer(Engine.renderer2);
     SDL_DestroyRenderer(Engine.renderer);
 #endif
+    if (Engine.window2)
+        SDL_DestroyWindow(Engine.window2);
     SDL_DestroyWindow(Engine.window);
 #endif
-}
-
+```[cite: 19]
 void SetFullScreen(bool fs)
 {
 

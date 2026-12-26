@@ -10,6 +10,7 @@ on:
       - CMakeLists.txt
     branches:
       - master
+  workflow_dispatch:
 
 env:
   GENERAL_FLAGS: "-DRETRO_DISABLE_PLUS=ON -DCMAKE_BUILD_TYPE=Release"
@@ -30,19 +31,30 @@ jobs:
           sudo apt-get install -y libsdl2-dev libogg-dev libtheora-dev libvorbis-dev
       - name: Build RSDKv3
         run: |
+          rm -rf build
           cmake -B build ${{env.GENERAL_FLAGS}} ${{env.GENERAL_LINUX_FLAGS}} -DRETRO_USE_GLEW=OFF -DRETRO_USE_HW_RENDER=OFF
           cmake --build build --parallel
       - name: Verify no GLEW dependency
         run: |
-          BIN=$(find ./build -maxdepth 1 -type f -executable -name 'RSDKv3*' | head -n 1)
-          if readelf -d "$BIN" | grep -q 'libGLEW'; then
-            echo "ERROR: libGLEW still linked in $BIN"
+          mapfile -t BINS < <(find ./build -maxdepth 1 -type f -executable -name 'GoodFutureDS*')
+          if [ "${#BINS[@]}" -eq 0 ]; then
+            echo "ERROR: No GoodFutureDS* executable found in ./build"
+            ls -la ./build
             exit 1
           fi
+          for BIN in "${BINS[@]}"; do
+            echo "Checking: $BIN"
+            readelf -d "$BIN" | grep NEEDED || true
+            if readelf -d "$BIN" | grep -qi 'glew'; then
+              echo "ERROR: GLEW still linked in $BIN"
+              exit 1
+            fi
+          done
       - name: Move artifacts
         run: |
-          mkdir artifacts
-          mv ./build/RSDKv3* ./artifacts
+          mkdir -p artifacts
+          mv ./build/GoodFutureDS* ./artifacts/
+          ls -la ./artifacts
           tar -czvf linux-arm64.tar.gz -C ./artifacts .
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

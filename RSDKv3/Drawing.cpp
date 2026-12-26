@@ -578,6 +578,8 @@ void FlipScreen()
                 SDL_UpdateTexture(Engine.screenBuffer, NULL, (void *)Engine.frameBuffer, GFX_LINESIZE * sizeof(ushort));
                 if (Engine.window2 && Engine.renderer2) {
                     bool isSpecialStage = (activeStageList == STAGELIST_SPECIAL);
+                    // Approximate physical hinge break in framebuffer scanlines
+                    const int hingeGap = 32;
                     int topY = 0;
                     int botY = 240;
 
@@ -597,15 +599,16 @@ void FlipScreen()
                         }
 
                         topY = camPanY;
+                        int maxTopForGap = (SCREEN_YSIZE > (480 + hingeGap)) ? (SCREEN_YSIZE - 480 - hingeGap) : 0;
+                        if (topY > maxTopForGap) topY = maxTopForGap;
                         if (topY < 0) topY = 0;
-                        if (SCREEN_YSIZE >= 480 && topY > SCREEN_YSIZE - 480)
-                            topY = SCREEN_YSIZE - 480;
                         if (topY + 240 > SCREEN_YSIZE)
                             topY = (SCREEN_YSIZE > 240) ? (SCREEN_YSIZE - 240) : 0;
 
-                        botY = topY + 240;
+                        botY = topY + 240 + hingeGap;
                         if (botY + 240 > SCREEN_YSIZE)
                             botY = (SCREEN_YSIZE > 240) ? (SCREEN_YSIZE - 240) : 0;
+                        if (botY < 0) botY = 0;
                     }
 
                     SDL_Rect topSrc = { 0, topY, SCREEN_XSIZE, 240 };
@@ -629,16 +632,27 @@ void FlipScreen()
                     static bool loggedBotRect = false;
                     if (!loggedBotRect) {
                         loggedBotRect = true;
-                        PrintLog("Bottom output=%dx%d full-bleed topY=%d botY=%d special=%d", outW, outH, topY, botY, isSpecialStage ? 1 : 0);
+                        PrintLog("Bottom output=%dx%d full-bleed topY=%d botY=%d gap=%d special=%d",
+                                 outW, outH, topY, botY, isSpecialStage ? 0 : hingeGap, isSpecialStage ? 1 : 0);
                     }
 
                     SDL_RenderSetViewport(Engine.renderer2, NULL);
                     SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, 255);
                     SDL_RenderClear(Engine.renderer2);
-                    if (botTex) {
-                        void *botPixels = (void *)(Engine.frameBuffer + (botY * GFX_LINESIZE));
-                        SDL_UpdateTexture(botTex, NULL, botPixels, GFX_LINESIZE * sizeof(ushort));
-                        SDL_RenderCopy(Engine.renderer2, botTex, NULL, NULL);
+                    if (botTex && Engine.frameBuffer) {
+                        int maxRows = (SCREEN_YSIZE > botY) ? (SCREEN_YSIZE - botY) : 0;
+                        int copyRows = (maxRows < 240) ? maxRows : 240;
+                        if (copyRows > 0) {
+                            const ushort *botPixels = Engine.frameBuffer + (botY * GFX_LINESIZE);
+                            if (copyRows == 240) {
+                                SDL_UpdateTexture(botTex, NULL, (const void *)botPixels, GFX_LINESIZE * sizeof(ushort));
+                            }
+                            else {
+                                SDL_Rect partial = { 0, 0, SCREEN_XSIZE, copyRows };
+                                SDL_UpdateTexture(botTex, &partial, (const void *)botPixels, GFX_LINESIZE * sizeof(ushort));
+                            }
+                            SDL_RenderCopy(Engine.renderer2, botTex, NULL, NULL);
+                        }
                     }
                     if (Engine.gameMode == ENGINE_VIDEOWAIT) {
                         SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, fadeMode);
@@ -5085,8 +5099,17 @@ void DrawScaledTintMask(int direction, int XPos, int YPos, int pivotX, int pivot
             trueYPos = 0;
         }
 
-        if (width <= 0 || height <= 0)
+        if (width <= 0 || height <= 0) {
+#if !RETRO_USE_ORIGINAL_CODE
+            static int clipLogs = 0;
+            if (objectLoop == 0 && clipLogs < 20) {
+                PrintLog("P0 CLIPPED in DrawSpriteFlipped xy=(%d,%d) wh=(%d,%d) spr=(%d,%d) dir=%d sheet=%d",
+                         XPos, YPos, width, height, sprX, sprY, direction, sheetID);
+                clipLogs++;
+            }
+#endif
             return;
+        }
 
         GFXSurface *surface = &gfxSurface[sheetID];
         int pitch           = GFX_LINESIZE - width;
@@ -6701,6 +6724,22 @@ void DrawObjectAnimation(void *objScr, void *ent, int XPos, int YPos)
     SpriteAnimation *sprAnim   = &animationList[objectScript->animFile->aniListOffset + entity->animation];
     SpriteFrame *frame         = &animFrames[sprAnim->frameListOffset + entity->frame];
     int rotation               = 0;
+
+#if !RETRO_USE_ORIGINAL_CODE
+    if (objectLoop == 0) {
+        static int lastAnim = -1, lastFrame = -1, lastRotStyle = -1, lastDir = -1, logBudget = 0;
+        if (logBudget < 40 && (entity->animation != lastAnim || entity->frame != lastFrame || sprAnim->rotationStyle != lastRotStyle)) {
+            PrintLog("P0 anim=%d frame=%d rotStyle=%d dir=%d rot=%d xy=(%d,%d) spr=(%d,%d,%d,%d) pivot=(%d,%d) sheet=%d",
+                     entity->animation, entity->frame, sprAnim->rotationStyle, entity->direction, entity->rotation,
+                     XPos, YPos, frame->sprX, frame->sprY, frame->width, frame->height, frame->pivotX, frame->pivotY, frame->sheetID);
+            lastAnim = entity->animation;
+            lastFrame = entity->frame;
+            lastRotStyle = sprAnim->rotationStyle;
+            lastDir = entity->direction;
+            logBudget++;
+        }
+    }
+#endif
 
     switch (sprAnim->rotationStyle) {
         case ROTSTYLE_NONE:

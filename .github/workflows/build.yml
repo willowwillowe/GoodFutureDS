@@ -29,7 +29,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libsdl2-dev libogg-dev libtheora-dev libvorbis-dev
-      - name: Build RSDKv3
+      - name: Build GoodFutureDS
         run: |
           rm -rf build
           cmake -B build ${{env.GENERAL_FLAGS}} ${{env.GENERAL_LINUX_FLAGS}} -DRETRO_USE_GLEW=OFF -DRETRO_USE_HW_RENDER=OFF
@@ -52,8 +52,9 @@ jobs:
           done
       - name: Move artifacts
         run: |
+          rm -rf artifacts
           mkdir -p artifacts
-          mv ./build/GoodFutureDS* ./artifacts/
+          cp ./build/GoodFutureDS* ./artifacts/
           ls -la ./artifacts
           tar -czvf linux-arm64.tar.gz -C ./artifacts .
       - name: Upload artifacts

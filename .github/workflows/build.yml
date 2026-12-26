@@ -79,11 +79,18 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libglew-dev libglfw3-dev libsdl2-dev libogg-dev libtheora-dev libvorbis-dev
+          sudo apt-get install -y libsdl2-dev libogg-dev libtheora-dev libvorbis-dev
       - name: Build RSDKv3
         run: |
-          cmake -B build ${{env.GENERAL_FLAGS}} ${{env.GENERAL_LINUX_FLAGS}}
+          cmake -B build ${{env.GENERAL_FLAGS}} ${{env.GENERAL_LINUX_FLAGS}} -DRETRO_USE_GLEW=OFF -DRETRO_USE_HW_RENDER=OFF
           cmake --build build --parallel
+      - name: Verify no GLEW dependency
+        run: |
+          BIN=$(find ./build -maxdepth 1 -type f -executable -name 'RSDKv3*' | head -n 1)
+          if readelf -d "$BIN" | grep -q 'libGLEW'; then
+            echo "ERROR: libGLEW still linked in $BIN"
+            exit 1
+          fi
       - name: Move artifacts
         run: |
           mkdir artifacts

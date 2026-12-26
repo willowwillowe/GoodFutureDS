@@ -156,8 +156,9 @@ extern int newYBoundary2;
 
 extern int SCREEN_SCROLL_LEFT;
 extern int SCREEN_SCROLL_RIGHT;
-#define SCREEN_SCROLL_UP   ((SCREEN_YSIZE / 2) - 16)
-#define SCREEN_SCROLL_DOWN ((SCREEN_YSIZE / 2) + 16)
+// Anchored to center of bottom screen (y = 360) for GoodFutureDS (320x480)
+#define SCREEN_SCROLL_UP   (360 - 16)
+#define SCREEN_SCROLL_DOWN (360 + 16)
 
 extern int lastXSize;
 extern int lastYSize;

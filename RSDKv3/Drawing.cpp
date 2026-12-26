@@ -577,23 +577,36 @@ void FlipScreen()
             if (!drawStageGFXHQ) {
                 SDL_UpdateTexture(Engine.screenBuffer, NULL, (void *)Engine.frameBuffer, GFX_LINESIZE * sizeof(ushort));
                 if (Engine.window2 && Engine.renderer2) {
-                    // Diegetic camera vertical pan (look-up/down boosted for 240px panels)
-                    int maxPan = 96;
-                    int camPanY = 0;
-                    if (SCREEN_YSIZE > 240) {
-                        int midY = SCREEN_YSIZE / 2;
-                        camPanY = ((yScrollOffset - midY) * 2);
-                        if (camPanY < -maxPan) camPanY = -maxPan;
-                        if (camPanY > maxPan)  camPanY = maxPan;
+                    bool isSpecialStage = (activeStageList == STAGELIST_SPECIAL);
+                    int topY = 0;
+                    int botY = 240;
+
+                    if (isSpecialStage) {
+                        // Special stage 3D floor/sky buffer only populates the upper 240 lines
+                        topY = 0;
+                        botY = 0;
                     }
+                    else {
+                        int maxPan = 96;
+                        int camPanY = 0;
+                        if (SCREEN_YSIZE > 240) {
+                            int midY = SCREEN_YSIZE / 2;
+                            camPanY = ((yScrollOffset - midY) * 2);
+                            if (camPanY < -maxPan) camPanY = -maxPan;
+                            if (camPanY > maxPan)  camPanY = maxPan;
+                        }
 
-                    int topY = 0 + camPanY;
-                    if (topY < 0) topY = 0;
-                    if (topY > SCREEN_YSIZE - 240) topY = SCREEN_YSIZE - 240;
+                        topY = camPanY;
+                        if (topY < 0) topY = 0;
+                        if (SCREEN_YSIZE >= 480 && topY > SCREEN_YSIZE - 480)
+                            topY = SCREEN_YSIZE - 480;
+                        if (topY + 240 > SCREEN_YSIZE)
+                            topY = (SCREEN_YSIZE > 240) ? (SCREEN_YSIZE - 240) : 0;
 
-                    int botY = 240 + camPanY;
-                    if (botY < 0) botY = 0;
-                    if (botY > SCREEN_YSIZE - 240) botY = SCREEN_YSIZE - 240;
+                        botY = topY + 240;
+                        if (botY + 240 > SCREEN_YSIZE)
+                            botY = (SCREEN_YSIZE > 240) ? (SCREEN_YSIZE - 240) : 0;
+                    }
 
                     SDL_Rect topSrc = { 0, topY, SCREEN_XSIZE, 240 };
                     SDL_RenderCopy(Engine.renderer, Engine.screenBuffer, &topSrc, destScreenPos);
@@ -616,7 +629,7 @@ void FlipScreen()
                     static bool loggedBotRect = false;
                     if (!loggedBotRect) {
                         loggedBotRect = true;
-                        PrintLog("Bottom output=%dx%d full-bleed topY=%d botY=%d", outW, outH, topY, botY);
+                        PrintLog("Bottom output=%dx%d full-bleed topY=%d botY=%d special=%d", outW, outH, topY, botY, isSpecialStage ? 1 : 0);
                     }
 
                     SDL_RenderSetViewport(Engine.renderer2, NULL);

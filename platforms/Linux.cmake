@@ -78,14 +78,3 @@ if(RETRO_MOD_LOADER)
         CXX_STANDARD_REQUIRED ON
     )
 endif()
-```[cite: 15]
-
-### Quick Verification After Your Next Actions Run
-* **Configure log:** Confirm CMake prints `Skipping GLEW (RETRO_USE_HW_RENDER=OFF, RETRO_USE_GLEW=OFF)` instead of searching `pkg-config` for `glew`[cite: 15].
-* **Binary check:** Run `readelf -d` on the built ARM64 executable in CI and verify `libGLEW` is absent (note that if `RetroEngine.cpp` or `Drawing.cpp` still has unguarded `glewInit` / `__glew*` calls, the link step will fail immediately and tell you the exact file to wrap).
-
-<ElicitationsGroup message="If the ARM64 CI build hits a snag after this edit:">
-  <Elicitation label="Undefined glew symbols" query="CMake skipped GLEW, but linking failed on glewInit or __glew calls. How do I wrap them?"/>
-  <Elicitation label="Still needs GL symbols" query="No libGLEW in readelf, but the RG DS now asks for libGL.so.1. What next?"/>
-  <Elicitation label="Check SDL2 static flags" query="pkg-config SDL2 failed to link on ARM64. How do I adjust Linux.cmake?"/>
-</ElicitationsGroup>

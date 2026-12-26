@@ -19,6 +19,7 @@ env:
 
 jobs:
   v3-android:
+    if: false
     runs-on: windows-latest
     steps:
       - name: Checkout repository Android

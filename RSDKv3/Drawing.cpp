@@ -149,6 +149,10 @@ int InitRenderDevice()
         ++SCREEN_XSIZE;
 #endif
 
+#if RETRO_PLATFORM == RETRO_LINUX && !RETRO_USING_OPENGL
+    // RG DS panels are 4:3; lock internal width to 320 so both 320x240 halves fill edge-to-edge
+    SCREEN_XSIZE = 320;
+#endif
     SCREEN_CENTERX = SCREEN_XSIZE / 2;
     viewOffsetX    = 0;
     viewOffsetY    = 0;
@@ -157,23 +161,33 @@ int InitRenderDevice()
     int primaryDisp  = (displayCount > 1) ? 1 : 0;
     int bottomDisp   = 0;
 
+#if RETRO_PLATFORM == RETRO_LINUX && !RETRO_USING_OPENGL
+    int win1Height = (displayCount > 1) ? 240 : SCREEN_YSIZE;
+#else
+    int win1Height = SCREEN_YSIZE;
+#endif
     Engine.window = SDL_CreateWindow(gameTitle, SDL_WINDOWPOS_CENTERED_DISPLAY(primaryDisp), SDL_WINDOWPOS_CENTERED_DISPLAY(primaryDisp),
-                                     SCREEN_XSIZE * Engine.windowScale, SCREEN_YSIZE * Engine.windowScale, SDL_WINDOW_ALLOW_HIGHDPI | flags);
+                                     SCREEN_XSIZE * Engine.windowScale, win1Height * Engine.windowScale, SDL_WINDOW_ALLOW_HIGHDPI | flags);
 #if !RETRO_USING_OPENGL
     Engine.renderer = SDL_CreateRenderer(Engine.window, -1, SDL_RENDERER_ACCELERATED);
 #endif
 #if RETRO_PLATFORM == RETRO_LINUX && !RETRO_USING_OPENGL
     // Secondary window on Display 0 for BananaOS (RG DS bottom screen after swapping displays)
     if (displayCount > 1) {
+        Uint32 win2Flags = SDL_WINDOW_ALLOW_HIGHDPI | flags;
+        if (Engine.borderless || Engine.startFullScreen)
+            win2Flags |= SDL_WINDOW_BORDERLESS;
         Engine.window2 = SDL_CreateWindow(
             gameTitle,
             SDL_WINDOWPOS_CENTERED_DISPLAY(bottomDisp),
             SDL_WINDOWPOS_CENTERED_DISPLAY(bottomDisp),
             SCREEN_XSIZE * Engine.windowScale,
             240 * Engine.windowScale,
-            SDL_WINDOW_ALLOW_HIGHDPI | flags
+            win2Flags
         );
         if (Engine.window2) {
+            if (Engine.borderless || Engine.startFullScreen)
+                SDL_SetWindowBordered(Engine.window2, SDL_FALSE);
             Engine.renderer2 = SDL_CreateRenderer(Engine.window2, -1, SDL_RENDERER_ACCELERATED);
             if (Engine.renderer2) {
                 SDL_SetRenderDrawBlendMode(Engine.renderer2, SDL_BLENDMODE_BLEND);
@@ -199,7 +213,11 @@ int InitRenderDevice()
         return 0;
     }
 
+#if RETRO_PLATFORM == RETRO_LINUX && !RETRO_USING_OPENGL
+    SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, (Engine.window2 && Engine.renderer2) ? 240 : SCREEN_YSIZE);
+#else
     SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, SCREEN_YSIZE);
+#endif
     SDL_SetRenderDrawBlendMode(Engine.renderer, SDL_BLENDMODE_BLEND);
 #endif
 
@@ -559,45 +577,63 @@ void FlipScreen()
             if (!drawStageGFXHQ) {
                 SDL_UpdateTexture(Engine.screenBuffer, NULL, (void *)Engine.frameBuffer, GFX_LINESIZE * sizeof(ushort));
                 if (Engine.window2 && Engine.renderer2) {
-                    SDL_Rect topSrc = { 0, 0, SCREEN_XSIZE, 240 };
+                    // Diegetic camera vertical pan (look-up/down boosted for 240px panels)
+                    int maxPan = 96;
+                    int camPanY = 0;
+                    if (SCREEN_YSIZE > 240) {
+                        int midY = SCREEN_YSIZE / 2;
+                        camPanY = ((yScrollOffset - midY) * 2);
+                        if (camPanY < -maxPan) camPanY = -maxPan;
+                        if (camPanY > maxPan)  camPanY = maxPan;
+                    }
+
+                    int topY = 0 + camPanY;
+                    if (topY < 0) topY = 0;
+                    if (topY > SCREEN_YSIZE - 240) topY = SCREEN_YSIZE - 240;
+
+                    int botY = 240 + camPanY;
+                    if (botY < 0) botY = 0;
+                    if (botY > SCREEN_YSIZE - 240) botY = SCREEN_YSIZE - 240;
+
+                    SDL_Rect topSrc = { 0, topY, SCREEN_XSIZE, 240 };
                     SDL_RenderCopy(Engine.renderer, Engine.screenBuffer, &topSrc, destScreenPos);
 
                     int outW = 0, outH = 0;
                     if (SDL_GetRendererOutputSize(Engine.renderer2, &outW, &outH) != 0 || outW <= 0 || outH <= 0) {
                         SDL_GetWindowSize(Engine.window2, &outW, &outH);
                     }
-                    float srcAspect = (float)SCREEN_XSIZE / 240.0f;
-                    float dstAspect = (outH > 0) ? ((float)outW / (float)outH) : srcAspect;
-                    SDL_Rect botDst = { 0, 0, outW, outH };
-                    if (dstAspect > srcAspect && outH > 0) {
-                        botDst.h = outH;
-                        botDst.w = (int)std::round(outH * srcAspect);
-                        botDst.x = (outW - botDst.w) / 2;
-                        botDst.y = 0;
-                    }
-                    else if (outW > 0) {
-                        botDst.w = outW;
-                        botDst.h = (int)std::round(outW / srcAspect);
-                        botDst.x = 0;
-                        botDst.y = (outH - botDst.h) / 2;
+
+                    static SDL_Texture *botTex = NULL;
+                    static int botTexW = 0;
+                    if (!botTex || botTexW != SCREEN_XSIZE) {
+                        if (botTex)
+                            SDL_DestroyTexture(botTex);
+                        botTex = SDL_CreateTexture(Engine.renderer2, SDL_PIXELFORMAT_RGB565,
+                                                   SDL_TEXTUREACCESS_STREAMING, SCREEN_XSIZE, 240);
+                        botTexW = SCREEN_XSIZE;
                     }
 
                     static bool loggedBotRect = false;
                     if (!loggedBotRect) {
                         loggedBotRect = true;
-                        PrintLog("Bottom output=%dx%d dstRect=(%d,%d,%d,%d)", outW, outH, botDst.x, botDst.y, botDst.w, botDst.h);
+                        PrintLog("Bottom output=%dx%d full-bleed topY=%d botY=%d", outW, outH, topY, botY);
                     }
 
                     SDL_RenderSetViewport(Engine.renderer2, NULL);
                     SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, 255);
                     SDL_RenderClear(Engine.renderer2);
-                    SDL_Texture *botTex = SDL_CreateTexture(Engine.renderer2, SDL_PIXELFORMAT_RGB565,
-                                                            SDL_TEXTUREACCESS_STREAMING, SCREEN_XSIZE, 240);
                     if (botTex) {
-                        void *botPixels = (void *)(Engine.frameBuffer + (240 * GFX_LINESIZE));
+                        void *botPixels = (void *)(Engine.frameBuffer + (botY * GFX_LINESIZE));
                         SDL_UpdateTexture(botTex, NULL, botPixels, GFX_LINESIZE * sizeof(ushort));
-                        SDL_RenderCopy(Engine.renderer2, botTex, NULL, &botDst);
-                        SDL_DestroyTexture(botTex);
+                        SDL_RenderCopy(Engine.renderer2, botTex, NULL, NULL);
+                    }
+                    if (Engine.gameMode == ENGINE_VIDEOWAIT) {
+                        SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, fadeMode);
+                        SDL_RenderFillRect(Engine.renderer2, NULL);
+                    }
+                    else if (dimAmount < 1.0) {
+                        SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, 0xFF - (dimAmount * 0xFF));
+                        SDL_RenderFillRect(Engine.renderer2, NULL);
                     }
                     SDL_RenderPresent(Engine.renderer2);
                 }
@@ -657,7 +693,11 @@ void FlipScreen()
             // finally present it
             SDL_RenderPresent(Engine.renderer);
             // reset everything just in case
+#if RETRO_PLATFORM == RETRO_LINUX && !RETRO_USING_OPENGL
+            SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, (Engine.window2 && Engine.renderer2) ? 240 : SCREEN_YSIZE);
+#else
             SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, SCREEN_YSIZE);
+#endif
             SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
             // putting some FLEX TAPE  on that memory leak
             SDL_DestroyTexture(texTarget);

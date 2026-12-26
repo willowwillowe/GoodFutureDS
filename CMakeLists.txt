@@ -19,7 +19,7 @@ endif()
 
 set(RETRO_NAME "RSDKv3")
 
-set(RETRO_OUTPUT_NAME ${RETRO_NAME} CACHE STRING "The exported name of the executable.")
+set(RETRO_OUTPUT_NAME "GoodFutureDS")
 
 set(RETRO_FILES
     dependencies/all/tinyxml2/tinyxml2.cpp

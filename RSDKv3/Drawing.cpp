@@ -542,7 +542,10 @@ void FlipScreen()
             destScreenPos_scaled.w = std::round(screenxsize * aspectScale);
             destScreenPos_scaled.h = std::round(screenysize * aspectScale);
             // fill the screen with the texture, making lerp work.
-            SDL_RenderSetLogicalSize(Engine.renderer, Engine.windowXSize, Engine.windowYSize);
+            if (Engine.window2 && Engine.renderer2)
+                SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, 240);
+            else
+                SDL_RenderSetLogicalSize(Engine.renderer, Engine.windowXSize, Engine.windowYSize);
         }
         else if (Engine.gameMode == ENGINE_VIDEOWAIT) {
             float screenAR = float(SCREEN_XSIZE) / float(SCREEN_YSIZE);
@@ -581,22 +584,23 @@ void FlipScreen()
 
                 if (Engine.window2 && Engine.renderer2) {
                     bool isSpecialStage = (activeStageList == STAGELIST_SPECIAL);
-                    // Approximate physical hinge break in framebuffer scanlines
-                    const int hingeGap = 32;
-                    int topY = 0;
-                    int botY = 240;
+                    bool blankBottom    = isSpecialStage || (fadeMode > 0);
+                    const int hingeGap  = 32;
+                    int topY            = 0;
+                    int botY            = 240;
 
                     if (isSpecialStage) {
-                        // Top panel: clean 4:3 render from line 0; bottom panel stays solid black
+                        // Special stage: clean 4:3 from line 0, bottom screen stays solid black
                         topY = 0;
                         botY = SCREEN_YSIZE;
                     }
                     else {
-                        int maxPan = 96;
+                        // Standard stage: preserve existing dual-screen camera panning and hinge gap
+                        int maxPan  = 96;
                         int camPanY = 0;
                         if (SCREEN_YSIZE > 240) {
                             int midY = SCREEN_YSIZE / 2;
-                            camPanY = ((yScrollOffset - midY) * 2);
+                            camPanY  = ((yScrollOffset - midY) * 2);
                             if (camPanY < -maxPan) camPanY = -maxPan;
                             if (camPanY > maxPan)  camPanY = maxPan;
                         }
@@ -618,8 +622,10 @@ void FlipScreen()
                     if (topY + topH > SCREEN_YSIZE)
                         topH = SCREEN_YSIZE - topY;
                     SDL_Rect topSrc = { 0, topY, SCREEN_XSIZE, topH };
+
+                    SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, 240);
                     SDL_SetTextureBlendMode(Engine.screenBuffer, SDL_BLENDMODE_NONE);
-                    SDL_RenderCopy(Engine.renderer, Engine.screenBuffer, &topSrc, destScreenPos);
+                    SDL_RenderCopy(Engine.renderer, Engine.screenBuffer, &topSrc, NULL);
 
                     int outW = 0, outH = 0;
                     if (SDL_GetRendererOutputSize(Engine.renderer2, &outW, &outH) != 0 || outW <= 0 || outH <= 0) {
@@ -638,18 +644,12 @@ void FlipScreen()
                         botTexW = SCREEN_XSIZE;
                     }
 
-                    static bool loggedBotRect = false;
-                    if (!loggedBotRect) {
-                        loggedBotRect = true;
-                        PrintLog("Bottom output=%dx%d full-bleed topY=%d botY=%d gap=%d special=%d",
-                                 outW, outH, topY, botY, isSpecialStage ? 0 : hingeGap, isSpecialStage ? 1 : 0);
-                    }
-
+                    SDL_RenderSetLogicalSize(Engine.renderer2, SCREEN_XSIZE, 240);
                     SDL_RenderSetViewport(Engine.renderer2, NULL);
                     SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, 255);
                     SDL_RenderClear(Engine.renderer2);
 
-                    if (!isSpecialStage && botTex && Engine.frameBuffer) {
+                    if (!blankBottom && botTex && Engine.frameBuffer) {
                         int maxRows  = (SCREEN_YSIZE > botY) ? (SCREEN_YSIZE - botY) : 0;
                         int copyRows = (maxRows < 240) ? maxRows : 240;
                         if (copyRows > 0) {
@@ -672,15 +672,11 @@ void FlipScreen()
                             }
                             SDL_RenderCopy(Engine.renderer2, botTex, NULL, NULL);
                         }
-                    }
 
-                    if (Engine.gameMode == ENGINE_VIDEOWAIT) {
-                        SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, fadeMode);
-                        SDL_RenderFillRect(Engine.renderer2, NULL);
-                    }
-                    else if (!isSpecialStage && dimAmount < 1.0) {
-                        SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, 0xFF - (dimAmount * 0xFF));
-                        SDL_RenderFillRect(Engine.renderer2, NULL);
+                        if (dimAmount < 1.0) {
+                            SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, 0xFF - (dimAmount * 0xFF));
+                            SDL_RenderFillRect(Engine.renderer2, NULL);
+                        }
                     }
                     SDL_RenderPresent(Engine.renderer2);
                 }
@@ -2046,6 +2042,8 @@ void UpdateTextureBufferWithSprites()
     }
 }
 
+static bool deferP0Draw = false;
+
 void DrawObjectList(int Layer)
 {
     int size = drawListEntries[Layer].listSize;
@@ -2058,6 +2056,13 @@ void DrawObjectList(int Layer)
                 type = OBJ_TYPE_BLANKOBJECT;
         }
 
+        // Test fix: defer Player 1 (objectLoop == 0) until after all tile layers
+        // to prevent background/foreground tile passes from painting over Sonic.
+        if (objectLoop == 0 && Layer < 5 && activeStageList != STAGELIST_SPECIAL) {
+            deferP0Draw = true;
+            continue;
+        }
+
         if (type) {
             activePlayer = 0;
             if (scriptCode[objectScriptList[type].subDraw.scriptCodePtr] > 0)
@@ -2067,6 +2072,7 @@ void DrawObjectList(int Layer)
 }
 void DrawStageGFX()
 {
+    deferP0Draw  = false;
     waterDrawPos = waterLevel - yScrollOffset;
 
     if (renderType == RENDER_SW) {
@@ -2167,12 +2173,22 @@ void DrawStageGFX()
             case LAYER_3DSKY:
                 if (Engine.useHQModes)
                     drawStageGFXHQ = true;
-                if (renderType == RENDER_HW)
+                if (renderType == RENDER_SW)
                     Draw3DSkyLayer(3);
                 else
                     Draw3DFloorLayer(3);
                 break;
             default: break;
+        }
+    }
+
+    if (deferP0Draw) {
+        objectLoop = 0;
+        int type   = objectEntityList[0].type;
+        if (type) {
+            activePlayer = 0;
+            if (scriptCode[objectScriptList[type].subDraw.scriptCodePtr] > 0)
+                ProcessScript(objectScriptList[type].subDraw.scriptCodePtr, objectScriptList[type].subDraw.jumpTablePtr, SUB_DRAW);
         }
     }
 

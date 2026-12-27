@@ -28,7 +28,6 @@ You need a `Data.rsdk` file from a legally owned copy of **Sonic CD (2011)**:
 * **Dual-Screen Standard Stages:** Full 320×480 vertical gameplay spanning both 4:3 panels with dynamic vertical camera panning.
 * **Proper Sprite & Tile Layering:** Loops, shields, foreground tiles, and Sonic all render in their intended order with no vanishing or flicker.
 * **Dual-Screen Special Stages:** Sky, horizon, and HUD (`UFO / TIME / RINGS`) fill the top screen; the Mode 7 track, Sonic, UFOs, and shadows render together on the bottom screen.
-* **Full Playthrough:** Beatable from start to finish (including Time Stones).
 
 ---
 
@@ -38,6 +37,7 @@ You need a `Data.rsdk` file from a legally owned copy of **Sonic CD (2011)**:
 * **Hinge Gap:** The vertical hinge-gap offset in standard stages is slightly too small for the RG DS's physical bezel, so tall objects/terrain crossing between screens may look slightly compressed across the gap.
 * **Time Warp Ghosting:** During Past/Future Time Travel transitions, the bottom screen still shows white/sprite-trail ghosting beneath the 240p warp tunnel. Purely cosmetic—gameplay resumes normally once the warp finishes.
 * **Intro & Ending Videos (Untested):** Cutscene playback hasn't been tested on hardware yet, so no guarantees that *Sonic Boom* will keep you running faster.
+* Water levels crash underwater
 
 ---
 

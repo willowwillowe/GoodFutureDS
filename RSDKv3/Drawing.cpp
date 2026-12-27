@@ -774,7 +774,7 @@ void FlipScreen()
                     SDL_SetRenderDrawColor(Engine.renderer, 0, 0, 0, 255);
                     SDL_RenderClear(Engine.renderer);
                     SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, 240);
-                    SDL_Rect topSrc2x = { 0, 0, SCREEN_XSIZE * 2, 416 };
+                    SDL_Rect topSrc2x = { 0, 0, SCREEN_XSIZE * 2, 384 };
                     SDL_SetTextureBlendMode(Engine.screenBuffer2x, SDL_BLENDMODE_NONE);
                     SDL_RenderCopy(Engine.renderer, Engine.screenBuffer2x, &topSrc2x, NULL);
                 }
@@ -5248,8 +5248,11 @@ void DrawScaledTintMask(int direction, int XPos, int YPos, int pivotX, int pivot
     // Not avaliable in HW Render mode
 }
 
+static inline int GetSpecialStagePlayerYOffset();
+
 void DrawSprite(int XPos, int YPos, int width, int height, int sprX, int sprY, int sheetID)
 {
+    YPos += GetSpecialStagePlayerYOffset();
     if (disableTouchControls) {
         if (StrComp(gfxSurface[sheetID].fileName, "Data/Sprites/Global/DPad.gif"))
             return;
@@ -5344,6 +5347,7 @@ void DrawSprite(int XPos, int YPos, int width, int height, int sprX, int sprY, i
 
 void DrawSpriteFlipped(int XPos, int YPos, int width, int height, int sprX, int sprY, int direction, int sheetID)
 {
+    YPos += GetSpecialStagePlayerYOffset();
     if (renderType == RENDER_SW) {
         int widthFlip  = width;
         int heightFlip = height;
@@ -5638,12 +5642,20 @@ void DrawSpriteFlipped(int XPos, int YPos, int width, int height, int sprX, int 
         }
     }
 }
+static inline int GetSpecialStagePlayerYOffset()
+{
+    if (activeStageList == STAGELIST_SPECIAL) {
+        int type = objectEntityList[objectLoop].type;
+        if (type && strstr(typeNames[type], "Player") != NULL)
+            return 140;
+    }
+    return 0;
+}
+
 void DrawSpriteScaled(int direction, int XPos, int YPos, int pivotX, int pivotY, int scaleX, int scaleY, int width, int height, int sprX, int sprY,
                       int sheetID)
 {
-    if (activeStageList == STAGELIST_SPECIAL && objectLoop == 0) {
-        YPos += 120;
-    }
+    YPos += GetSpecialStagePlayerYOffset();
     if (renderType == RENDER_SW) {
         int roundedYPos = 0;
         int roundedXPos = 0;
@@ -5861,6 +5873,7 @@ void DrawScaledChar(int direction, int XPos, int YPos, int pivotX, int pivotY, i
 void DrawSpriteRotated(int direction, int XPos, int YPos, int pivotX, int pivotY, int sprX, int sprY, int width, int height, int rotation,
                        int sheetID)
 {
+    YPos += GetSpecialStagePlayerYOffset();
     if (renderType == RENDER_SW) {
         int sprXPos    = (pivotX + sprX) << 9;
         int sprYPos    = (pivotY + sprY) << 9;
@@ -6125,6 +6138,7 @@ void DrawSpriteRotated(int direction, int XPos, int YPos, int pivotX, int pivotY
 void DrawSpriteRotozoom(int direction, int XPos, int YPos, int pivotX, int pivotY, int sprX, int sprY, int width, int height, int rotation, int scale,
                         int sheetID)
 {
+    YPos += GetSpecialStagePlayerYOffset();
     if (scale == 0)
         return;
 
@@ -6804,9 +6818,6 @@ void DrawSubtractiveBlendedSprite(int XPos, int YPos, int width, int height, int
 
 void DrawObjectAnimation(void *objScr, void *ent, int XPos, int YPos)
 {
-    if (activeStageList == STAGELIST_SPECIAL && objectLoop == 0) {
-        YPos += 120;
-    }
     ObjectScript *objectScript = (ObjectScript *)objScr;
     Entity *entity             = (Entity *)ent;
     SpriteAnimation *sprAnim   = &animationList[objectScript->animFile->aniListOffset + entity->animation];

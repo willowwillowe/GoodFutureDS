@@ -584,15 +584,15 @@ void FlipScreen()
 
                 if (Engine.window2 && Engine.renderer2) {
                     bool isSpecialStage = (activeStageList == STAGELIST_SPECIAL);
-                    bool blankBottom    = isSpecialStage || (fadeMode > 0);
+                    bool blankBottom    = (fadeMode > 0);
                     const int hingeGap  = 32;
                     int topY            = 0;
                     int botY            = 240;
 
                     if (isSpecialStage) {
-                        // Special stage: clean 4:3 from line 0, bottom screen stays solid black
+                        // Special stage (non-HQ): split full 320x480 across top (0..240) and bottom (240..480)
                         topY = 0;
-                        botY = SCREEN_YSIZE;
+                        botY = 240;
                     }
                     else {
                         // Standard stage: preserve existing dual-screen camera panning and hinge gap
@@ -692,6 +692,7 @@ void FlipScreen()
 
                 // Width of the SDL texture in 16bit pixels
                 const int lineWidth = pitch / sizeof(ushort);
+                ushort *basePixels  = pixels;
 
                 // 2x nearest neighbor scaling of the upper lines
                 ushort *framebufferPtr = Engine.frameBuffer;
@@ -715,8 +716,67 @@ void FlipScreen()
                     framebufferPtr += GFX_LINESIZE_DOUBLE;
                     pixels += lineWidth;
                 }
-                SDL_UnlockTexture(Engine.screenBuffer2x);
-                SDL_RenderCopy(Engine.renderer, Engine.screenBuffer2x, NULL, destScreenPos);
+
+                if (Engine.window2 && Engine.renderer2) {
+                    const int halfH2x = 480; // 240 * 2
+                    static SDL_Texture *botTex2x = NULL;
+                    static int botTex2xW = 0;
+                    if (!botTex2x || botTex2xW != SCREEN_XSIZE * 2) {
+                        if (botTex2x)
+                            SDL_DestroyTexture(botTex2x);
+                        botTex2x = SDL_CreateTexture(Engine.renderer2, SDL_PIXELFORMAT_RGB565,
+                                                     SDL_TEXTUREACCESS_STREAMING, SCREEN_XSIZE * 2, halfH2x);
+                        if (botTex2x)
+                            SDL_SetTextureBlendMode(botTex2x, SDL_BLENDMODE_NONE);
+                        botTex2xW = SCREEN_XSIZE * 2;
+                    }
+
+                    SDL_RenderSetLogicalSize(Engine.renderer2, SCREEN_XSIZE * 2, halfH2x);
+                    SDL_RenderSetViewport(Engine.renderer2, NULL);
+                    SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, 255);
+                    SDL_RenderClear(Engine.renderer2);
+
+                    if (botTex2x && fadeMode == 0) {
+                        int totalH2x = SCREEN_YSIZE * 2;
+                        int copyRows = (totalH2x > halfH2x) ? (totalH2x - halfH2x) : 0;
+                        if (copyRows > halfH2x)
+                            copyRows = halfH2x;
+                        if (copyRows > 0) {
+                            const ushort *botSrcPtr = basePixels + (halfH2x * lineWidth);
+                            if (copyRows < halfH2x) {
+                                void *locked = NULL;
+                                int botPitch = 0;
+                                if (SDL_LockTexture(botTex2x, NULL, &locked, &botPitch) == 0 && locked) {
+                                    memset(locked, 0, botPitch * halfH2x);
+                                    for (int row = 0; row < copyRows; ++row) {
+                                        memcpy((byte *)locked + (row * botPitch),
+                                               botSrcPtr + (row * lineWidth),
+                                               (SCREEN_XSIZE * 2) * sizeof(ushort));
+                                    }
+                                    SDL_UnlockTexture(botTex2x);
+                                }
+                            }
+                            else {
+                                SDL_UpdateTexture(botTex2x, NULL, (const void *)botSrcPtr, pitch);
+                            }
+                            SDL_RenderCopy(Engine.renderer2, botTex2x, NULL, NULL);
+                        }
+                    }
+                    SDL_RenderPresent(Engine.renderer2);
+
+                    SDL_UnlockTexture(Engine.screenBuffer2x);
+
+                    SDL_SetRenderDrawColor(Engine.renderer, 0, 0, 0, 255);
+                    SDL_RenderClear(Engine.renderer);
+                    SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, 240);
+                    SDL_Rect topSrc2x = { 0, 0, SCREEN_XSIZE * 2, halfH2x };
+                    SDL_SetTextureBlendMode(Engine.screenBuffer2x, SDL_BLENDMODE_NONE);
+                    SDL_RenderCopy(Engine.renderer, Engine.screenBuffer2x, &topSrc2x, NULL);
+                }
+                else {
+                    SDL_UnlockTexture(Engine.screenBuffer2x);
+                    SDL_RenderCopy(Engine.renderer, Engine.screenBuffer2x, NULL, destScreenPos);
+                }
             }
         }
         else {

@@ -584,12 +584,20 @@ void FlipScreen()
 
                 if (Engine.window2 && Engine.renderer2) {
                     bool isSpecialStage = (activeStageList == STAGELIST_SPECIAL);
-                    bool blankBottom    = (fadeMode > 0);
+                    bool isTimeWarp     = (activeStageList == STAGELIST_BONUS)
+                                          || (strstr(currentStageFolder, "Warp") != NULL)
+                                          || (strstr(stageList[activeStageList][stageListPosition].folder, "Warp") != NULL);
+                    bool blankBottom    = isTimeWarp || (fadeMode > 0);
                     const int hingeGap  = 32;
                     int topY            = 0;
                     int botY            = 240;
 
-                    if (isSpecialStage) {
+                    if (isTimeWarp) {
+                        // Time Warp cutscene is 240p: show cleanly on top screen, keep bottom black
+                        topY = 0;
+                        botY = SCREEN_YSIZE;
+                    }
+                    else if (isSpecialStage) {
                         // Special stage (non-HQ): split full 320x480 across top (0..240) and bottom (240..480)
                         topY = 0;
                         botY = 240;
@@ -737,29 +745,26 @@ void FlipScreen()
                     SDL_RenderClear(Engine.renderer2);
 
                     if (botTex2x && fadeMode == 0) {
+                        const int botStartY2x = ((SCREEN_YSIZE / 2) + 12) * 2; // 504: start flush with Mode 7 floor
                         int totalH2x = SCREEN_YSIZE * 2;
-                        int copyRows = (totalH2x > halfH2x) ? (totalH2x - halfH2x) : 0;
+                        int copyRows = (totalH2x > botStartY2x) ? (totalH2x - botStartY2x) : 0;
                         if (copyRows > halfH2x)
                             copyRows = halfH2x;
                         if (copyRows > 0) {
-                            const ushort *botSrcPtr = basePixels + (halfH2x * lineWidth);
-                            if (copyRows < halfH2x) {
-                                void *locked = NULL;
-                                int botPitch = 0;
-                                if (SDL_LockTexture(botTex2x, NULL, &locked, &botPitch) == 0 && locked) {
-                                    memset(locked, 0, botPitch * halfH2x);
-                                    for (int row = 0; row < copyRows; ++row) {
-                                        memcpy((byte *)locked + (row * botPitch),
-                                               botSrcPtr + (row * lineWidth),
-                                               (SCREEN_XSIZE * 2) * sizeof(ushort));
-                                    }
-                                    SDL_UnlockTexture(botTex2x);
+                            const ushort *botSrcPtr = basePixels + (botStartY2x * lineWidth);
+                            void *locked = NULL;
+                            int botPitch = 0;
+                            if (SDL_LockTexture(botTex2x, NULL, &locked, &botPitch) == 0 && locked) {
+                                memset(locked, 0, botPitch * halfH2x);
+                                for (int row = 0; row < copyRows; ++row) {
+                                    memcpy((byte *)locked + (row * botPitch),
+                                           botSrcPtr + (row * lineWidth),
+                                           (SCREEN_XSIZE * 2) * sizeof(ushort));
                                 }
+                                SDL_UnlockTexture(botTex2x);
                             }
-                            else {
-                                SDL_UpdateTexture(botTex2x, NULL, (const void *)botSrcPtr, pitch);
-                            }
-                            SDL_RenderCopy(Engine.renderer2, botTex2x, NULL, NULL);
+                            SDL_Rect botSrcRect = { 0, 0, SCREEN_XSIZE * 2, copyRows };
+                            SDL_RenderCopy(Engine.renderer2, botTex2x, &botSrcRect, NULL);
                         }
                     }
                     SDL_RenderPresent(Engine.renderer2);
@@ -769,7 +774,7 @@ void FlipScreen()
                     SDL_SetRenderDrawColor(Engine.renderer, 0, 0, 0, 255);
                     SDL_RenderClear(Engine.renderer);
                     SDL_RenderSetLogicalSize(Engine.renderer, SCREEN_XSIZE, 240);
-                    SDL_Rect topSrc2x = { 0, 0, SCREEN_XSIZE * 2, halfH2x };
+                    SDL_Rect topSrc2x = { 0, 0, SCREEN_XSIZE * 2, 416 };
                     SDL_SetTextureBlendMode(Engine.screenBuffer2x, SDL_BLENDMODE_NONE);
                     SDL_RenderCopy(Engine.renderer, Engine.screenBuffer2x, &topSrc2x, NULL);
                 }
@@ -2102,8 +2107,6 @@ void UpdateTextureBufferWithSprites()
     }
 }
 
-static bool deferP0Draw = false;
-
 void DrawObjectList(int Layer)
 {
     int size = drawListEntries[Layer].listSize;
@@ -2116,13 +2119,6 @@ void DrawObjectList(int Layer)
                 type = OBJ_TYPE_BLANKOBJECT;
         }
 
-        // Test fix: defer Player 1 (objectLoop == 0) until after all tile layers
-        // to prevent background/foreground tile passes from painting over Sonic.
-        if (objectLoop == 0 && Layer < 5 && activeStageList != STAGELIST_SPECIAL) {
-            deferP0Draw = true;
-            continue;
-        }
-
         if (type) {
             activePlayer = 0;
             if (scriptCode[objectScriptList[type].subDraw.scriptCodePtr] > 0)
@@ -2132,7 +2128,6 @@ void DrawObjectList(int Layer)
 }
 void DrawStageGFX()
 {
-    deferP0Draw  = false;
     waterDrawPos = waterLevel - yScrollOffset;
 
     if (renderType == RENDER_SW) {
@@ -2239,16 +2234,6 @@ void DrawStageGFX()
                     Draw3DFloorLayer(3);
                 break;
             default: break;
-        }
-    }
-
-    if (deferP0Draw) {
-        objectLoop = 0;
-        int type   = objectEntityList[0].type;
-        if (type) {
-            activePlayer = 0;
-            if (scriptCode[objectScriptList[type].subDraw.scriptCodePtr] > 0)
-                ProcessScript(objectScriptList[type].subDraw.scriptCodePtr, objectScriptList[type].subDraw.jumpTablePtr, SUB_DRAW);
         }
     }
 
@@ -5656,6 +5641,9 @@ void DrawSpriteFlipped(int XPos, int YPos, int width, int height, int sprX, int 
 void DrawSpriteScaled(int direction, int XPos, int YPos, int pivotX, int pivotY, int scaleX, int scaleY, int width, int height, int sprX, int sprY,
                       int sheetID)
 {
+    if (activeStageList == STAGELIST_SPECIAL && objectLoop == 0) {
+        YPos += 120;
+    }
     if (renderType == RENDER_SW) {
         int roundedYPos = 0;
         int roundedXPos = 0;
@@ -6816,6 +6804,9 @@ void DrawSubtractiveBlendedSprite(int XPos, int YPos, int width, int height, int
 
 void DrawObjectAnimation(void *objScr, void *ent, int XPos, int YPos)
 {
+    if (activeStageList == STAGELIST_SPECIAL && objectLoop == 0) {
+        YPos += 120;
+    }
     ObjectScript *objectScript = (ObjectScript *)objScr;
     Entity *entity             = (Entity *)ent;
     SpriteAnimation *sprAnim   = &animationList[objectScript->animFile->aniListOffset + entity->animation];

@@ -576,6 +576,9 @@ void FlipScreen()
         if (Engine.gameMode != ENGINE_VIDEOWAIT) {
             if (!drawStageGFXHQ) {
                 SDL_UpdateTexture(Engine.screenBuffer, NULL, (void *)Engine.frameBuffer, GFX_LINESIZE * sizeof(ushort));
+                SDL_SetRenderDrawColor(Engine.renderer, 0, 0, 0, 255);
+                SDL_RenderClear(Engine.renderer);
+
                 if (Engine.window2 && Engine.renderer2) {
                     bool isSpecialStage = (activeStageList == STAGELIST_SPECIAL);
                     // Approximate physical hinge break in framebuffer scanlines
@@ -584,9 +587,9 @@ void FlipScreen()
                     int botY = 240;
 
                     if (isSpecialStage) {
-                        // Special stage 3D floor/sky buffer only populates the upper 240 lines
+                        // Top panel: clean 4:3 render from line 0; bottom panel stays solid black
                         topY = 0;
-                        botY = 0;
+                        botY = SCREEN_YSIZE;
                     }
                     else {
                         int maxPan = 96;
@@ -611,7 +614,11 @@ void FlipScreen()
                         if (botY < 0) botY = 0;
                     }
 
-                    SDL_Rect topSrc = { 0, topY, SCREEN_XSIZE, 240 };
+                    int topH = (SCREEN_YSIZE < 240) ? SCREEN_YSIZE : 240;
+                    if (topY + topH > SCREEN_YSIZE)
+                        topH = SCREEN_YSIZE - topY;
+                    SDL_Rect topSrc = { 0, topY, SCREEN_XSIZE, topH };
+                    SDL_SetTextureBlendMode(Engine.screenBuffer, SDL_BLENDMODE_NONE);
                     SDL_RenderCopy(Engine.renderer, Engine.screenBuffer, &topSrc, destScreenPos);
 
                     int outW = 0, outH = 0;
@@ -626,6 +633,8 @@ void FlipScreen()
                             SDL_DestroyTexture(botTex);
                         botTex = SDL_CreateTexture(Engine.renderer2, SDL_PIXELFORMAT_RGB565,
                                                    SDL_TEXTUREACCESS_STREAMING, SCREEN_XSIZE, 240);
+                        if (botTex)
+                            SDL_SetTextureBlendMode(botTex, SDL_BLENDMODE_NONE);
                         botTexW = SCREEN_XSIZE;
                     }
 
@@ -639,32 +648,44 @@ void FlipScreen()
                     SDL_RenderSetViewport(Engine.renderer2, NULL);
                     SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, 255);
                     SDL_RenderClear(Engine.renderer2);
-                    if (botTex && Engine.frameBuffer) {
-                        int maxRows = (SCREEN_YSIZE > botY) ? (SCREEN_YSIZE - botY) : 0;
+
+                    if (!isSpecialStage && botTex && Engine.frameBuffer) {
+                        int maxRows  = (SCREEN_YSIZE > botY) ? (SCREEN_YSIZE - botY) : 0;
                         int copyRows = (maxRows < 240) ? maxRows : 240;
                         if (copyRows > 0) {
                             const ushort *botPixels = Engine.frameBuffer + (botY * GFX_LINESIZE);
-                            if (copyRows == 240) {
-                                SDL_UpdateTexture(botTex, NULL, (const void *)botPixels, GFX_LINESIZE * sizeof(ushort));
+                            if (copyRows < 240) {
+                                void *locked = NULL;
+                                int texPitch = 0;
+                                if (SDL_LockTexture(botTex, NULL, &locked, &texPitch) == 0 && locked) {
+                                    memset(locked, 0, texPitch * 240);
+                                    for (int row = 0; row < copyRows; ++row) {
+                                        memcpy((byte *)locked + (row * texPitch),
+                                               botPixels + (row * GFX_LINESIZE),
+                                               SCREEN_XSIZE * sizeof(ushort));
+                                    }
+                                    SDL_UnlockTexture(botTex);
+                                }
                             }
                             else {
-                                SDL_Rect partial = { 0, 0, SCREEN_XSIZE, copyRows };
-                                SDL_UpdateTexture(botTex, &partial, (const void *)botPixels, GFX_LINESIZE * sizeof(ushort));
+                                SDL_UpdateTexture(botTex, NULL, (const void *)botPixels, GFX_LINESIZE * sizeof(ushort));
                             }
                             SDL_RenderCopy(Engine.renderer2, botTex, NULL, NULL);
                         }
                     }
+
                     if (Engine.gameMode == ENGINE_VIDEOWAIT) {
                         SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, fadeMode);
                         SDL_RenderFillRect(Engine.renderer2, NULL);
                     }
-                    else if (dimAmount < 1.0) {
+                    else if (!isSpecialStage && dimAmount < 1.0) {
                         SDL_SetRenderDrawColor(Engine.renderer2, 0, 0, 0, 0xFF - (dimAmount * 0xFF));
                         SDL_RenderFillRect(Engine.renderer2, NULL);
                     }
                     SDL_RenderPresent(Engine.renderer2);
                 }
                 else {
+                    SDL_SetTextureBlendMode(Engine.screenBuffer, SDL_BLENDMODE_NONE);
                     SDL_RenderCopy(Engine.renderer, Engine.screenBuffer, NULL, destScreenPos);
                 }
             }

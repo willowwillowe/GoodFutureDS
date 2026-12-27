@@ -46,5 +46,5 @@ You need a `Data.rsdk` file from a legally owned copy of **Sonic CD (2011)**:
 * **Sonic CD** — SEGA & Sonic Team
 * **Retro Engine (RSDKv3) & Sonic CD (2011 Remaster)** — Christian "Taxman" Whitehead
 * **RSDKv3 Decompilation** — Rubberduckycooly, RMGRich, and the [RSDKModding](https://github.com/RSDKModding/RSDKv3-Decompilation) contributors
-* **GoodFutureDS Dual-Screen Port** — Willow Russell
+* **GoodFutureDS Dual-Screen Port** — u/angruss (WillowWillOwe)
 * **SDL2, PortMaster, & BananaOS** — Respective maintainers and the RG DS community

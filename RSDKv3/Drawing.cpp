@@ -2107,8 +2107,11 @@ void UpdateTextureBufferWithSprites()
     }
 }
 
+static int currentDrawLayer = 0;
+
 void DrawObjectList(int Layer)
 {
+    currentDrawLayer = Layer;
     int size = drawListEntries[Layer].listSize;
     for (int i = 0; i < size; ++i) {
         objectLoop = drawListEntries[Layer].entityRefs[i];
@@ -5137,9 +5140,12 @@ void DrawTintRectangle(int XPos, int YPos, int width, int height)
 
     // Not avaliable in HW Render mode
 }
+static inline int GetSpecialStageYOffset();
+
 void DrawScaledTintMask(int direction, int XPos, int YPos, int pivotX, int pivotY, int scaleX, int scaleY, int width, int height, int sprX, int sprY,
                         int sheetID)
 {
+    YPos += GetSpecialStageYOffset();
     if (renderType == RENDER_SW) {
         int roundedYPos = 0;
         int roundedXPos = 0;
@@ -5248,11 +5254,9 @@ void DrawScaledTintMask(int direction, int XPos, int YPos, int pivotX, int pivot
     // Not avaliable in HW Render mode
 }
 
-static inline int GetSpecialStagePlayerYOffset();
-
 void DrawSprite(int XPos, int YPos, int width, int height, int sprX, int sprY, int sheetID)
 {
-    YPos += GetSpecialStagePlayerYOffset();
+    YPos += GetSpecialStageYOffset();
     if (disableTouchControls) {
         if (StrComp(gfxSurface[sheetID].fileName, "Data/Sprites/Global/DPad.gif"))
             return;
@@ -5347,7 +5351,7 @@ void DrawSprite(int XPos, int YPos, int width, int height, int sprX, int sprY, i
 
 void DrawSpriteFlipped(int XPos, int YPos, int width, int height, int sprX, int sprY, int direction, int sheetID)
 {
-    YPos += GetSpecialStagePlayerYOffset();
+    YPos += GetSpecialStageYOffset();
     if (renderType == RENDER_SW) {
         int widthFlip  = width;
         int heightFlip = height;
@@ -5642,12 +5646,19 @@ void DrawSpriteFlipped(int XPos, int YPos, int width, int height, int sprX, int 
         }
     }
 }
-static inline int GetSpecialStagePlayerYOffset()
+static inline int GetSpecialStageYOffset()
 {
-    if (activeStageList == STAGELIST_SPECIAL) {
+    if (activeStageList == STAGELIST_SPECIAL && currentDrawLayer < 6) {
         int type = objectEntityList[objectLoop].type;
-        if (type && strstr(typeNames[type], "Player") != NULL)
-            return 140;
+        if (type) {
+            const char *name = typeNames[type];
+            if (strstr(name, "HUD") != NULL || strstr(name, "Pause") != NULL
+                || strstr(name, "Touch") != NULL || strstr(name, "Finish") != NULL
+                || strstr(name, "Fade") != NULL)
+                return 0;
+        }
+        // Shift 240p Special Stage world sprites down by +120 to match the 480p Mode 7 horizon (252 vs 132)
+        return (SCREEN_YSIZE - 240) / 2;
     }
     return 0;
 }
@@ -5655,7 +5666,7 @@ static inline int GetSpecialStagePlayerYOffset()
 void DrawSpriteScaled(int direction, int XPos, int YPos, int pivotX, int pivotY, int scaleX, int scaleY, int width, int height, int sprX, int sprY,
                       int sheetID)
 {
-    YPos += GetSpecialStagePlayerYOffset();
+    YPos += GetSpecialStageYOffset();
     if (renderType == RENDER_SW) {
         int roundedYPos = 0;
         int roundedXPos = 0;
@@ -5873,7 +5884,7 @@ void DrawScaledChar(int direction, int XPos, int YPos, int pivotX, int pivotY, i
 void DrawSpriteRotated(int direction, int XPos, int YPos, int pivotX, int pivotY, int sprX, int sprY, int width, int height, int rotation,
                        int sheetID)
 {
-    YPos += GetSpecialStagePlayerYOffset();
+    YPos += GetSpecialStageYOffset();
     if (renderType == RENDER_SW) {
         int sprXPos    = (pivotX + sprX) << 9;
         int sprYPos    = (pivotY + sprY) << 9;
@@ -6138,7 +6149,7 @@ void DrawSpriteRotated(int direction, int XPos, int YPos, int pivotX, int pivotY
 void DrawSpriteRotozoom(int direction, int XPos, int YPos, int pivotX, int pivotY, int sprX, int sprY, int width, int height, int rotation, int scale,
                         int sheetID)
 {
-    YPos += GetSpecialStagePlayerYOffset();
+    YPos += GetSpecialStageYOffset();
     if (scale == 0)
         return;
 
@@ -6407,6 +6418,7 @@ void DrawSpriteRotozoom(int direction, int XPos, int YPos, int pivotX, int pivot
 
 void DrawBlendedSprite(int XPos, int YPos, int width, int height, int sprX, int sprY, int sheetID)
 {
+    YPos += GetSpecialStageYOffset();
     if (renderType == RENDER_SW) {
         if (width + XPos > GFX_LINESIZE)
             width = GFX_LINESIZE - XPos;
@@ -6495,6 +6507,7 @@ void DrawBlendedSprite(int XPos, int YPos, int width, int height, int sprX, int 
 }
 void DrawAlphaBlendedSprite(int XPos, int YPos, int width, int height, int sprX, int sprY, int alpha, int sheetID)
 {
+    YPos += GetSpecialStageYOffset();
     if (disableTouchControls) {
         if (StrComp(gfxSurface[sheetID].fileName, "Data/Sprites/Global/DPad.gif"))
             return;
@@ -6618,6 +6631,7 @@ void DrawAlphaBlendedSprite(int XPos, int YPos, int width, int height, int sprX,
 }
 void DrawAdditiveBlendedSprite(int XPos, int YPos, int width, int height, int sprX, int sprY, int alpha, int sheetID)
 {
+    YPos += GetSpecialStageYOffset();
     if (renderType == RENDER_SW) {
         if (width + XPos > GFX_LINESIZE)
             width = GFX_LINESIZE - XPos;
@@ -6718,6 +6732,7 @@ void DrawAdditiveBlendedSprite(int XPos, int YPos, int width, int height, int sp
 }
 void DrawSubtractiveBlendedSprite(int XPos, int YPos, int width, int height, int sprX, int sprY, int alpha, int sheetID)
 {
+    YPos += GetSpecialStageYOffset();
     if (renderType == RENDER_SW) {
         if (width + XPos > GFX_LINESIZE)
             width = GFX_LINESIZE - XPos;

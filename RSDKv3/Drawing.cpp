@@ -2426,12 +2426,24 @@ void DrawHLineScrollLayer(int layerID)
         int tileY         = (tileYPos & 0x7F) >> 4;
 
         // Draw Above Water (if applicable)
-        int drawableLines[2] = { waterDrawPos, SCREEN_YSIZE - waterDrawPos };
+        int clampedWaterY = waterDrawPos;
+        if (clampedWaterY < 0)
+            clampedWaterY = 0;
+        if (clampedWaterY > SCREEN_YSIZE)
+            clampedWaterY = SCREEN_YSIZE;
+        int drawableLines[2] = { clampedWaterY, SCREEN_YSIZE - clampedWaterY };
+        int linesDrawn       = 0;
         for (int i = 0; i < 2; ++i) {
-            while (drawableLines[i]--) {
-                activePalette   = fullPalette[*lineBuffer];
-                activePalette32 = fullPalette32[*lineBuffer];
+            if (drawableLines[i] <= 0)
+                continue;
+            while (drawableLines[i]-- > 0 && linesDrawn < SCREEN_YSIZE) {
+                byte palIdx     = *lineBuffer;
+                if (palIdx >= PALETTE_COUNT)
+                    palIdx = 0;
+                activePalette   = fullPalette[palIdx];
+                activePalette32 = fullPalette32[palIdx];
                 lineBuffer++;
+                linesDrawn++;
                 int chunkX = hParallax.linePos[*scrollIndex];
                 if (i == 0) {
                     int deform = 0;

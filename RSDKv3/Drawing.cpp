@@ -633,7 +633,7 @@ void FlipScreen()
                         if (botY < 0) botY = 0;
                     }
 
-                    int topH = (isMenu || isTimeWarp) ? SCREEN_YSIZE : ((SCREEN_YSIZE < 240) ? SCREEN_YSIZE : 240);
+                    int topH = (SCREEN_YSIZE < 240) ? SCREEN_YSIZE : 240;
                     if (topY + topH > SCREEN_YSIZE)
                         topH = SCREEN_YSIZE - topY;
                     SDL_Rect topSrc = { 0, topY, SCREEN_XSIZE, topH };
@@ -2146,6 +2146,10 @@ void DrawStageGFX()
 
         if (waterDrawPos > SCREEN_YSIZE)
             waterDrawPos = SCREEN_YSIZE;
+
+        // Guard against full-submersion edge cases in DrawStageGFX before layer/object passes
+        if (waterLevel < 0)
+            waterLevel = 0;
     }
     else if (renderType == RENDER_HW) {
         gfxVertexSize = 0;
@@ -2384,6 +2388,12 @@ void DrawHLineScrollLayer(int layerID)
         int *deformationDataW;
 
         int yscrollOffset = 0;
+        int safeWaterY = waterDrawPos;
+        if (safeWaterY < 0)
+            safeWaterY = 0;
+        if (safeWaterY > SCREEN_YSIZE)
+            safeWaterY = SCREEN_YSIZE;
+
         if (activeTileLayers[layerID]) { // BG Layer
             int yScroll    = yScrollOffset * layer->parallaxFactor >> 8;
             int fullheight = layerheight << 7;
@@ -2394,7 +2404,7 @@ void DrawHLineScrollLayer(int layerID)
             layerheight      = fullheight >> 7;
             lineScroll       = layer->lineScroll;
             deformationData  = &bgDeformationData2[(byte)(yscrollOffset + layer->deformationOffset)];
-            deformationDataW = &bgDeformationData3[(byte)(yscrollOffset + waterDrawPos + layer->deformationOffsetW)];
+            deformationDataW = &bgDeformationData3[(byte)(yscrollOffset + safeWaterY + layer->deformationOffsetW)];
         }
         else { // FG Layer
             lastXSize     = layer->xsize;
@@ -2402,7 +2412,7 @@ void DrawHLineScrollLayer(int layerID)
             lineScroll    = layer->lineScroll;
             for (int i = 0; i < PARALLAX_COUNT; ++i) hParallax.linePos[i] = xScrollOffset;
             deformationData  = &bgDeformationData0[(byte)(yscrollOffset + layer->deformationOffset)];
-            deformationDataW = &bgDeformationData1[(byte)(yscrollOffset + waterDrawPos + layer->deformationOffsetW)];
+            deformationDataW = &bgDeformationData1[(byte)(yscrollOffset + safeWaterY + layer->deformationOffsetW)];
         }
 
         if (layer->type == LAYER_HSCROLL) {

@@ -600,7 +600,7 @@ void FlipScreen()
                     int botY            = 240;
 
                     if (isMenu || isTimeWarp) {
-                        // Menus, pause screen, and 240p Time Warp cutscenes: show cleanly on top screen, black out bottom
+                        // Treat bottom screen as nonexistent in menus/pause/warp: full frame goes to top screen
                         topY = 0;
                         botY = SCREEN_YSIZE;
                     }
@@ -633,7 +633,7 @@ void FlipScreen()
                         if (botY < 0) botY = 0;
                     }
 
-                    int topH = (SCREEN_YSIZE < 240) ? SCREEN_YSIZE : 240;
+                    int topH = (isMenu || isTimeWarp) ? SCREEN_YSIZE : ((SCREEN_YSIZE < 240) ? SCREEN_YSIZE : 240);
                     if (topY + topH > SCREEN_YSIZE)
                         topH = SCREEN_YSIZE - topY;
                     SDL_Rect topSrc = { 0, topY, SCREEN_XSIZE, topH };

@@ -584,16 +584,23 @@ void FlipScreen()
 
                 if (Engine.window2 && Engine.renderer2) {
                     bool isSpecialStage = (activeStageList == STAGELIST_SPECIAL);
+                    bool isMenu         = (activeStageList == STAGELIST_PRESENTATION)
+                                          || (Engine.gameMode == ENGINE_DEVMENU)
+                                          || (stageMode == STAGEMODE_PAUSED);
                     bool isTimeWarp     = (activeStageList == STAGELIST_BONUS)
                                           || (strstr(currentStageFolder, "Warp") != NULL)
-                                          || (strstr(stageList[activeStageList][stageListPosition].folder, "Warp") != NULL);
-                    bool blankBottom    = isTimeWarp || (fadeMode > 0);
+                                          || (strstr(currentStageFolder, "warp") != NULL)
+                                          || (strstr(stageList[activeStageList][stageListPosition].folder, "Warp") != NULL)
+                                          || (strstr(stageList[activeStageList][stageListPosition].folder, "warp") != NULL)
+                                          || (strstr(stageList[activeStageList][stageListPosition].name, "Warp") != NULL)
+                                          || (strstr(stageList[activeStageList][stageListPosition].name, "WARP") != NULL);
+                    bool blankBottom    = isMenu || isTimeWarp || (fadeMode > 0);
                     const int hingeGap  = 32;
                     int topY            = 0;
                     int botY            = 240;
 
-                    if (isTimeWarp) {
-                        // Time Warp cutscene is 240p: show cleanly on top screen, keep bottom black
+                    if (isMenu || isTimeWarp) {
+                        // Menus, pause screen, and 240p Time Warp cutscenes: show cleanly on top screen, black out bottom
                         topY = 0;
                         botY = SCREEN_YSIZE;
                     }
@@ -2890,11 +2897,23 @@ void DrawHLineScrollLayer(int layerID)
                     ++tileY;
                 }
                 if (tileY > 7) {
-                    if (++chunkY == layerheight) {
-                        chunkY = 0;
-                        scrollIndex -= 0x80 * layerheight;
+                    if (++chunkY >= layerheight) {
+                        if (activeTileLayers[layerID] != 0 && activeStageList != STAGELIST_SPECIAL && layerheight > 0) {
+                            // Clamp short BG skyboxes (e.g. Collision Chaos) at the bottom chunk
+                            // instead of wrapping sky back in below the ground on 480p dual-screen.
+                            chunkY = layerheight - 1;
+                            tileY  = 7;
+                            tileY16 = TILE_SIZE - 1;
+                        }
+                        else {
+                            chunkY = 0;
+                            scrollIndex -= 0x80 * layerheight;
+                            tileY = 0;
+                        }
                     }
-                    tileY = 0;
+                    else {
+                        tileY = 0;
+                    }
                 }
             }
         }
